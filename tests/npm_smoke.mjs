@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -64,7 +64,24 @@ section(flange, 0.0)
   );
   assert.ok(cliOut.includes("WT=ok") && cliOut.includes("NM=0"), cliOut);
   assert.ok(statSync(cliGlb).size > 500 && statSync(cliPng).size > 1000 && statSync(cliSvg).size > 500);
-  console.log("PASS 2/4: CLI bin/forma.mjs (eval --strict + .glb/.png/.svg)");
+
+  const multiPartCode = "a = box(1, 1, 1)\nb = cyl(0.5, 0.5, at=(2,0,0))\n";
+  const cliPartGlb = join(tmp, "cli-part.glb");
+  execFileSync(process.execPath, [cli, "eval", "--strict", "--part", "b", "--out", cliPartGlb], {
+    input: multiPartCode,
+    encoding: "utf-8",
+  });
+  const partSession = engine.createSession();
+  partSession.eval(multiPartCode, { strict: true });
+  assert.deepEqual(readFileSync(cliPartGlb), Buffer.from(partSession.exportBytes("glb", { part: "b" })));
+  partSession.free();
+  const missingPartName = spawnSync(process.execPath, [cli, "eval", "--part", "--out", cliPartGlb], {
+    input: multiPartCode,
+    encoding: "utf-8",
+  });
+  assert.equal(missingPartName.status, 2);
+  assert.match(missingPartName.stderr, /--part requires a part name/);
+  console.log("PASS 2/4: CLI bin/forma.mjs (eval --strict + .glb/.png/.svg + named-part export)");
 
   // 3. Test every recipe inside SKILL.md via npm WASM CLI
   const skillMd = readFileSync(join(ROOT, "SKILL.md"), "utf-8");

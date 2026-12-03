@@ -15,9 +15,9 @@ function printHelp() {
   process.stdout.write(
     `forma ${VERSION} (WASM) — pure-Rust headless 3D polyhedral modeling engine for AI agents\n\n` +
       `USAGE:\n` +
-      `  forma-3d eval [--dialect pipe|compact] [--strict] [--json] [--out path.(glb|obj|stl|3mf|step)] [--render preview.png] [--draw blueprint.svg] [file|-]\n` +
-      `  forma-3d render [--size 512] --out preview.png [file|-]\n` +
-      `  forma-3d draw --out blueprint.svg [file|-]\n` +
+      `  forma-3d eval [--dialect pipe|compact] [--strict] [--json] [--part name] [--out path.(glb|obj|stl|3mf|step)] [--render preview.png] [--draw blueprint.svg] [file|-]\n` +
+      `  forma-3d render [--size 512] [--part name] --out preview.png [file|-]\n` +
+      `  forma-3d draw [--part name] --out blueprint.svg [file|-]\n` +
       `  forma-3d spec [--dialect pipe|compact] [--gbnf]\n` +
       `  forma-3d mcp\n` +
       `  forma-3d --version\n`
@@ -78,6 +78,7 @@ async function main() {
   let renderPath = null;
   let drawPath = null;
   let renderSize = 512;
+  let part = "";
   let inFile = null;
 
   for (let i = 1; i < args.length; i++) {
@@ -95,6 +96,14 @@ async function main() {
       drawPath = args[++i];
     } else if (a === "--size") {
       renderSize = Number.parseInt(args[++i], 10) || 512;
+    } else if (a === "--part") {
+      const value = args[i + 1];
+      if (!value || value.startsWith("--")) {
+        process.stderr.write("ERR: --part requires a part name\n");
+        process.exit(2);
+      }
+      part = value;
+      i++;
     } else if (a === "--strict") {
       strict = true;
     } else if (a === "--no-strict") {
@@ -117,15 +126,15 @@ async function main() {
 
     if (outPath) {
       const ext = extname(outPath).replace(/^\./, "").toLowerCase();
-      const bytes = session.exportBytes(ext);
+      const bytes = session.exportBytes(ext, { part });
       await writeFile(outPath, bytes);
     }
     if (renderPath) {
-      const bytes = session.exportBytes("png", { size: renderSize });
+      const bytes = session.exportBytes("png", { part, size: renderSize });
       await writeFile(renderPath, bytes);
     }
     if (drawPath) {
-      const bytes = session.exportBytes("svg");
+      const bytes = session.exportBytes("svg", { part });
       await writeFile(drawPath, bytes);
     }
 
