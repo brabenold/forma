@@ -64,7 +64,18 @@ section(flange, 0.0)
   );
   assert.ok(cliOut.includes("WT=ok") && cliOut.includes("NM=0"), cliOut);
   assert.ok(statSync(cliGlb).size > 500 && statSync(cliPng).size > 1000 && statSync(cliSvg).size > 500);
-  console.log("PASS 2/4: CLI bin/forma.mjs (eval --strict + .glb/.png/.svg)");
+
+  const multiPartCode = "a = box(1, 1, 1)\nb = cyl(0.5, 0.5, at=(2,0,0))\n";
+  const cliPartGlb = join(tmp, "cli-part.glb");
+  execFileSync(process.execPath, [cli, "eval", "--strict", "--part", "b", "--out", cliPartGlb], {
+    input: multiPartCode,
+    encoding: "utf-8",
+  });
+  const partSession = engine.createSession();
+  partSession.eval(multiPartCode, { strict: true });
+  assert.deepEqual(readFileSync(cliPartGlb), Buffer.from(partSession.exportBytes("glb", { part: "b" })));
+  partSession.free();
+  console.log("PASS 2/4: CLI bin/forma.mjs (eval --strict + .glb/.png/.svg + named-part export)");
 
   // 3. Test every recipe inside SKILL.md via npm WASM CLI
   const skillMd = readFileSync(join(ROOT, "SKILL.md"), "utf-8");
