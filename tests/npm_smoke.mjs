@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -75,6 +75,12 @@ section(flange, 0.0)
   partSession.eval(multiPartCode, { strict: true });
   assert.deepEqual(readFileSync(cliPartGlb), Buffer.from(partSession.exportBytes("glb", { part: "b" })));
   partSession.free();
+  const missingPartName = spawnSync(process.execPath, [cli, "eval", "--part", "--out", cliPartGlb], {
+    input: multiPartCode,
+    encoding: "utf-8",
+  });
+  assert.equal(missingPartName.status, 2);
+  assert.match(missingPartName.stderr, /--part requires a part name/);
   console.log("PASS 2/4: CLI bin/forma.mjs (eval --strict + .glb/.png/.svg + named-part export)");
 
   // 3. Test every recipe inside SKILL.md via npm WASM CLI

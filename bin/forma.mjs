@@ -97,7 +97,13 @@ async function main() {
     } else if (a === "--size") {
       renderSize = Number.parseInt(args[++i], 10) || 512;
     } else if (a === "--part") {
-      part = args[++i] || "";
+      const value = args[i + 1];
+      if (!value || value.startsWith("--")) {
+        process.stderr.write("ERR: --part requires a part name\n");
+        process.exit(2);
+      }
+      part = value;
+      i++;
     } else if (a === "--strict") {
       strict = true;
     } else if (a === "--no-strict") {
